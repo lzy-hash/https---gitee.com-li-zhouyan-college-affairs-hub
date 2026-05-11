@@ -1,0 +1,537 @@
+# 学院事务"一站式"反馈与办事平台 - 后端需求
+
+## 一、项目概述
+
+### 1.1 项目目标
+为学院师生提供统一、高效的报修、咨询和办事渠道，实现流程透明化、任务自动化分发。
+
+### 1.2 技术选型（Spring Boot）
+
+| 层级 | 技术 | 版本 | 说明 |
+|------|------|------|------|
+| 基础框架 | Spring Boot | 3.x | 核心框架 |
+| 安全框架 | Spring Security | 6.x | 认证授权+JWT |
+| ORM框架 | MyBatis-Plus | 3.5.x | 数据库访问 |
+| 数据库 | MySQL | 8.0+ | 关系型数据库 |
+| 缓存 | Redis | 7.x | 会话缓存、热点数据 |
+| 接口文档 | Swagger/OpenAPI | 3.0 | API文档生成 |
+| 构建工具 | Maven | 3.9+ | 项目构建 |
+| Java版本 | Java | 17+ | LTS版本 |
+| 文件存储 | 本地/OSS | - | 附件存储 |
+| 定时任务 | Quartz/xxl-job | - | 定时任务调度 |
+
+---
+
+## 二、数据库设计
+
+### 2.1 ER 关系图概述
+
+```
+用户 ──┬── 用户角色（多对多）
+      └── 部门（多对一）
+      
+部门 ── 角色（多对多）
+       └─ 权限（多对多）
+
+工单 ──┬── 表单类型（一对多）
+      ├── 申请人（用户）
+      ├── 当前处理人（用户）
+      ├── 处理记录（一对多）
+      └── 评价（一对一）
+```
+
+### 2.2 数据表设计
+
+#### 2.2.1 用户表 (sys_user)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| username | VARCHAR(50) | 用户名 |
+| password | VARCHAR(255) | 密码（加密存储） |
+| real_name | VARCHAR(50) | 真实姓名 |
+| phone | VARCHAR(20) | 手机号 |
+| email | VARCHAR(100) | 邮箱 |
+| dept_id | BIGINT | 部门ID |
+| role_id | BIGINT | 角色ID |
+| status | TINYINT | 状态（0禁用/1启用） |
+| create_time | DATETIME | 创建时间 |
+| update_time | DATETIME | 更新时间 |
+
+#### 2.2.2 部门表 (sys_department)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| name | VARCHAR(100) | 部门名称 |
+| code | VARCHAR(50) | 部门编码 |
+| parent_id | BIGINT | 上级部门ID |
+| leader_id | BIGINT | 负责人用户ID |
+| sort_order | INT | 排序 |
+| status | TINYINT | 状态 |
+
+#### 2.2.3 角色表 (sys_role)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| name | VARCHAR(50) | 角色名称 |
+| code | VARCHAR(50) | 角色编码 |
+| description | VARCHAR(255) | 描述 |
+| permissions | TEXT | 权限JSON |
+
+**角色编码说明：**
+- `student`：学生
+- `teacher`：教师
+- `admin_staff`：行政人员
+- `handler_it`：IT运维
+- `handler_logistics`：后勤
+- `admin_super`：超级管理员
+
+#### 2.2.4 表单类型表 (form_type)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| name | VARCHAR(100) | 类型名称 |
+| code | VARCHAR(50) | 类型编码 |
+| icon | VARCHAR(50) | 图标 |
+| form_config | TEXT | 表单配置JSON |
+| workflow_config | TEXT | 流程配置JSON |
+| default_handler_dept_id | BIGINT | 默认处理部门 |
+| status | TINYINT | 状态 |
+
+**表单配置JSON示例：**
+```json
+{
+  "fields": [
+    {"name": "category", "type": "select", "label": "报修类型", "required": true, "options": [...]},
+    {"name": "location", "type": "text", "label": "位置", "required": true},
+    {"name": "description", "type": "textarea", "label": "问题描述", "required": true},
+    {"name": "urgency", "type": "radio", "label": "紧急程度", "options": [...]},
+    {"name": "attachments", "type": "file", "label": "附件"}
+  ]
+}
+```
+
+#### 2.2.5 工单表 (work_order)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| order_no | VARCHAR(50) | 工单编号（自动生成） |
+| form_type_id | BIGINT | 表单类型ID |
+| applicant_id | BIGINT | 申请人ID |
+| current_handler_id | BIGINT | 当前处理人ID |
+| handler_dept_id | BIGINT | 处理部门ID |
+| title | VARCHAR(200) | 标题 |
+| form_data | TEXT | 表单数据JSON |
+| status | TINYINT | 状态 |
+| urgency | TINYINT | 紧急程度（1一般/2紧急/3非常紧急） |
+| attachments | TEXT | 附件路径JSON |
+| create_time | DATETIME | 创建时间 |
+| accept_time | DATETIME | 受理时间 |
+| complete_time | DATETIME | 完成时间 |
+
+**状态枚举（status）：**
+- `1`：待受理
+- `2`：处理中
+- `3`：已完成
+- `4`：已评价
+- `5`：已关闭
+
+#### 2.2.6 处理记录表 (handle_record)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| work_order_id | BIGINT | 工单ID |
+| handler_id | BIGINT | 处理人ID |
+| action | VARCHAR(50) | 操作类型（accept/reject/process/complete） |
+| content | TEXT | 处理说明 |
+| create_time | DATETIME | 操作时间 |
+
+#### 2.2.7 评价表 (review)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| work_order_id | BIGINT | 工单ID |
+| rating | TINYINT | 评分（1-5） |
+| content | TEXT | 评价内容 |
+| is_anonymous | TINYINT | 是否匿名 |
+| create_time | DATETIME | 评价时间 |
+
+#### 2.2.8 公告表 (announcement)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| title | VARCHAR(200) | 标题 |
+| content | TEXT | 内容 |
+| publish_time | DATETIME | 发布时间 |
+| publisher_id | BIGINT | 发布人ID |
+| status | TINYINT | 状态 |
+
+#### 2.2.9 站内消息表 (message)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| user_id | BIGINT | 接收人ID |
+| title | VARCHAR(200) | 标题 |
+| content | TEXT | 内容 |
+| type | TINYINT | 类型 |
+| related_order_id | BIGINT | 关联工单ID |
+| is_read | TINYINT | 是否已读 |
+| create_time | DATETIME | 创建时间 |
+
+#### 2.2.10 系统配置表 (system_config)
+| 字段名 | 类型 | 说明 |
+|--------|------|------|
+| id | BIGINT | 主键 |
+| config_key | VARCHAR(100) | 配置键 |
+| config_value | TEXT | 配置值 |
+| description | VARCHAR(255) | 说明 |
+
+---
+
+## 三、核心业务逻辑
+
+### 3.1 自动化任务分发逻辑（核心）
+
+```
+工单提交 → 根据 form_type_id 查询表单类型
+         → 获取 workflow_config 中的分发规则
+         → 根据规则自动分配：
+           • 规则A：按部门分发（指定部门负责人）
+           • 规则B：按关键词分发（描述中含"网络"→信息中心）
+           • 规则C：按紧急程度分发（紧急→主管）
+           • 规则D：轮询分发（部门内轮询）
+         → 发送站内消息通知处理人
+```
+
+**分发规则配置示例：**
+```json
+{
+  "rules": [
+    {"type": "form_field", "field": "category", "value": "网络", "assign_to_dept": 2},
+    {"type": "form_field", "field": "category", "value": "空调", "assign_to_dept": 3},
+    {"type": "form_field", "field": "category", "value": "会议室", "assign_to_dept": 1},
+    {"type": "default", "assign_to_dept": 1}
+  ],
+  "assign_mode": "dept_leader"  // dept_leader/rotation/round_robin
+}
+```
+
+### 3.2 工单状态流转
+
+```
+[提交] → [待受理] → [处理中] → [已完成] → [已评价]
+           ↓
+        [已拒绝] → [已关闭]
+```
+
+| 状态 | 可执行操作 | 触发条件 |
+|------|-----------|----------|
+| 待受理 | 受理/拒绝 | 处理人点击 |
+| 处理中 | 处理/完成 | 处理人操作 |
+| 已完成 | 评价/关闭 | 申请人操作 |
+| 已评价 | - | 评价提交完成 |
+
+### 3.3 消息通知触发场景
+
+| 场景 | 消息类型 | 接收人 |
+|------|----------|--------|
+| 新工单提交 | 工单提醒 | 处理人 |
+| 工单被受理 | 受理通知 | 申请人 |
+| 工单被拒绝 | 拒绝通知 | 申请人 |
+| 工单处理中 | 进度通知 | 申请人 |
+| 工单完成 | 完成通知 | 申请人 |
+| 待评价提醒 | 评价提醒 | 申请人 |
+
+---
+
+## 四、API 接口设计
+
+### 4.1 认证模块
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /api/auth/login | 登录 |
+| POST | /api/auth/logout | 登出 |
+| GET | /api/auth/current-user | 获取当前用户信息 |
+
+### 4.2 公共模块
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/dicts/form-types | 获取表单类型列表 |
+| GET | /api/form-types/{id}/config | 获取表单配置 |
+| GET | /api/announcements | 获取公告列表 |
+| GET | /api/announcements/{id} | 获取公告详情 |
+
+### 4.3 申请模块
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /api/orders | 提交工单 |
+| GET | /api/orders/my | 我的申请列表 |
+| GET | /api/orders/{id} | 工单详情 |
+| PUT | /api/orders/{id}/cancel | 取消工单 |
+| POST | /api/orders/{id}/review | 评价工单 |
+
+### 4.4 处理模块
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/handler/orders | 待处理工单列表 |
+| PUT | /api/handler/orders/{id}/accept | 受理工单 |
+| PUT | /api/handler/orders/{id}/reject | 拒绝工单 |
+| PUT | /api/handler/orders/{id}/process | 处理中更新 |
+| PUT | /api/handler/orders/{id}/complete | 完成工单 |
+| GET | /api/handler/orders/completed | 已完成工单列表 |
+
+### 4.5 管理模块
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/admin/users | 用户列表 |
+| POST | /api/admin/users | 新增用户 |
+| PUT | /api/admin/users/{id} | 修改用户 |
+| DELETE | /api/admin/users/{id} | 删除用户 |
+| GET | /api/admin/departments | 部门列表 |
+| POST | /api/admin/departments | 新增部门 |
+| PUT | /api/admin/departments/{id} | 修改部门 |
+| GET | /api/admin/form-types | 表单类型列表 |
+| POST | /api/admin/form-types | 新增表单类型 |
+| PUT | /api/admin/form-types/{id} | 修改表单类型 |
+| GET | /api/admin/orders | 所有工单列表（分页筛选） |
+| GET | /api/admin/statistics | 统计数据 |
+| GET | /api/admin/reviews | 评价列表 |
+
+### 4.6 消息模块
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/messages | 消息列表 |
+| PUT | /api/messages/{id}/read | 标记已读 |
+| PUT | /api/messages/read-all | 全部已读 |
+| GET | /api/messages/unread-count | 未读数量 |
+
+---
+
+## 五、接口响应格式
+
+### 5.1 统一响应结构
+
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": { ... },
+  "timestamp": 1704723456789
+}
+```
+
+### 5.2 错误码规范
+
+| 错误码 | 说明 |
+|--------|------|
+| 200 | 成功 |
+| 400 | 请求参数错误 |
+| 401 | 未登录或登录过期 |
+| 403 | 无权限访问 |
+| 404 | 资源不存在 |
+| 500 | 服务器内部错误 |
+
+---
+
+## 六、安全要求
+
+### 6.1 认证授权
+- 所有API需携带JWT Token
+- Token有效期：24小时
+- Refresh Token有效期：7天
+- 敏感操作需二次验证
+
+### 6.2 数据安全
+- 密码加密存储（bcrypt）
+- SQL注入防护
+- XSS防护
+- 文件上传类型限制
+- 附件大小限制（单文件5MB）
+
+### 6.3 操作日志
+- 记录关键操作日志
+- 日志包含：用户ID、操作类型、操作时间、操作内容
+
+---
+
+## 七、非功能性需求
+
+### 7.1 性能要求
+- API响应时间 < 500ms（普通接口）
+- 文件上传接口 < 3s
+- 支持100并发用户
+- 数据库单表数据 < 100万条
+
+### 7.2 可用性要求
+- 系统可用性 > 99.5%
+- 每日备份数据库
+- 支持集群部署
+
+### 7.3 扩展性要求
+- 模块化设计，便于功能扩展
+- 支持多租户（未来扩展）
+- 配置化管理，减少硬编码
+
+---
+
+## 八、部署架构（可选）
+
+```
+                    ┌─────────────┐
+                    │   Nginx     │
+                    │  (反向代理)  │
+                    └──────┬──────┘
+                           │
+              ┌────────────┼────────────┐
+              │            │            │
+         ┌────▼────┐  ┌────▼────┐  ┌────▼────┐
+         │ App Server│  │App Server│  │App Server│
+         │  (Node1) │  │  (Node2) │  │  (Node3) │
+         └────┬────┘  └────┬────┘  └────┬────┘
+              │            │            │
+              └────────────┼────────────┘
+                           │
+         ┌─────────────────┼─────────────────┐
+         │                 │                 │
+    ┌────▼────┐      ┌─────▼─────┐     ┌────▼────┐
+    │  MySQL  │      │   Redis   │     │  文件存储 │
+    │(主从复制)│      │  (缓存)   │     │ (本地/OSS)│
+    └─────────┘      └───────────┘     └─────────┘
+```
+
+---
+
+## 九、开发规范（Spring Boot）
+
+### 9.1 项目结构
+```
+com.college.affairs
+├── config/          # 配置类（Security、Redis、Swagger等）
+├── controller/      # 控制器层
+├── service/         # 业务接口
+│   └── impl/        # 业务实现
+├── mapper/          # MyBatis Mapper接口
+├── entity/          # 实体类
+├── dto/             # 数据传输对象
+├── vo/              # 视图对象
+├── common/          # 公共类
+│   ├── exception/   # 自定义异常
+│   ├── result/      # 统一响应封装
+│   └── util/        # 工具类
+└── CollegeAffairsApplication.java
+```
+
+### 9.2 代码规范
+- **命名规范**：Java驼峰命名，数据库下划线分隔
+- **RESTful API**：GET查/POST增/PUT改/DELETE删
+- **统一响应**：使用`Result<T>`封装返回值
+- **异常处理**：全局异常处理器`@RestControllerAdvice`
+- **参数校验**：使用`@Valid`+`BindingResult`或`@Validated`
+- **日志规范**：使用`@Slf4j`，INFO记录业务，DEBUG记录调试信息
+
+### 9.3 MyBatis-Plus 规范
+- 继承`BaseMapper<实体>`简化CRUD
+- 使用`@TableName`、`@TableField`指定映射关系
+- 复杂查询使用XML文件或`@Select`注解
+- 分页插件配置`PageHelper`或MP内置分页
+
+### 9.4 安全规范
+- 使用`BCryptPasswordEncoder`加密密码
+- JWT Token存储在Redis实现单点登录
+- 接口权限使用`@PreAuthorize`注解控制
+- 敏感操作记录操作日志（切面+AOP）
+
+### 9.2 Git 分支管理
+- main：主分支
+- develop：开发分支
+- feature/xxx：功能分支
+- hotfix/xxx：修复分支
+
+### 9.3 文档要求
+- 接口文档（Swagger/OpenAPI）
+- 数据库设计文档
+- 部署文档
+- 用户手册
+
+---
+
+## 十、待确认事项
+
+1. **是否需要微信小程序/企业微信集成？**
+2. **是否需要对接学校统一身份认证（SSO）？**
+3. **文件存储方案**：本地存储 / 阿里云OSS / 腾讯云COS？
+4. **是否需要短信/邮件通知功能？**
+5. **定时任务需求**：工单超时提醒、每日统计报表等？
+6. **初始数据**：是否需要导入部门、用户、表单类型初始数据？
+7. **高可用需求**：是否需要支持集群部署？
+
+---
+
+## 附录
+
+### 附录A：工单编号生成规则
+
+```
+格式：YYYYMMDD + 6位序号
+示例：2024010800001
+
+规则：
+- 每日凌晨重置序号
+- 序号自动递增
+- 并发场景下需加分布式锁或Redis原子操作
+```
+
+### 附录B：Spring Boot 核心依赖（pom.xml）
+
+```xml
+<!-- Spring Boot Starter -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+<!-- 安全框架 -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-security</artifactId>
+</dependency>
+
+<!-- Redis -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-redis</artifactId>
+</dependency>
+
+<!-- MyBatis-Plus -->
+<dependency>
+    <groupId>com.baomidou</groupId>
+    <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+    <version>3.5.5</version>
+</dependency>
+
+<!-- JWT -->
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-api</artifactId>
+    <version>0.12.3</version>
+</dependency>
+
+<!-- Swagger -->
+<dependency>
+    <groupId>org.springdoc</groupId>
+    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    <version>2.3.0</version>
+</dependency>
+
+<!-- 工具类 -->
+<dependency>
+    <groupId>cn.hutool</groupId>
+    <artifactId>hutool-all</artifactId>
+    <version>5.8.24</version>
+</dependency>
+```

@@ -1,0 +1,239 @@
+// 全局样式
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+// 颜色变量
+$primary-color: #409EFF;
+$success-color: #67C23A;
+$warning-color: #E6A23C;
+$danger-color: #F56C6C;
+$info-color: #909399;
+
+// 状态颜色
+$status-pending: #E6A23C;
+$status-processing: #409EFF;
+$status-completed: #67C23A;
+$status-urgent: #F56C6C;
+
+// 通用样式
+.page-container {
+  padding: 20px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+  }
+}
+
+// 卡片样式
+.card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  
+  &:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  }
+}
+
+// 表格样式
+.table-container {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+// 分页样式
+.pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+// 状态标签
+.status-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  
+  &.pending {
+    background: rgba(230, 162, 60, 0.1);
+    color: $status-pending;
+  }
+  
+  &.processing {
+    background: rgba(64, 158, 255, 0.1);
+    color: $status-processing;
+  }
+  
+  &.completed {
+    background: rgba(103, 194, 58, 0.1);
+    color: $status-completed;
+  }
+  
+  &.urgent {
+    background: rgba(245, 108, 108, 0.1);
+    color: $status-urgent;
+  }
+}
+
+// 紧急程度标签
+.urgency-tag {
+  &.normal {
+    color: $info-color;
+  }
+  
+  &.urgent {
+    color: $warning-color;
+  }
+  
+  &.very-urgent {
+    color: $danger-color;
+  }
+}
+
+// 时间线样式
+.timeline-item {
+  position: relative;
+  padding-left: 30px;
+  padding-bottom: 20px;
+  
+  &::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: $primary-color;
+  }
+  
+  &::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    top: 20px;
+    width: 2px;
+    height: calc(100% - 20px);
+    background: #e0e0e0;
+  }
+  
+  &:last-child::after {
+    display: none;
+  }
+}
+
+// 空状态样式
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: #909399;
+  
+  i {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+  
+  p {
+    font-size: 14px;
+  }
+}
+
+// 加载状态
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+}
+
+// 表单类型卡片
+.form-type-card {
+  cursor: pointer;
+  transition: all 0.3s;
+  text-align: center;
+  padding: 30px 20px;
+  
+  &:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+  
+  .icon {
+    font-size: 48px;
+    color: $primary-color;
+    margin-bottom: 16px;
+  }
+  
+  .name {
+    font-size: 16px;
+    font-weight: 500;
+    color: #303133;
+    margin-bottom: 8px;
+  }
+  
+  .desc {
+    font-size: 14px;
+    color: #909399;
+  }
+}
+
+// 统计卡片
+.stat-card {
+  background: linear-gradient(135deg, $primary-color 0%, #66b1ff 100%);
+  border-radius: 8px;
+  padding: 20px;
+  color: #fff;
+  
+  &.success {
+    background: linear-gradient(135deg, $success-color 0%, #85ce61 100%);
+  }
+  
+  &.warning {
+    background: linear-gradient(135deg, $warning-color 0%, #ebb563 100%);
+  }
+  
+  &.danger {
+    background: linear-gradient(135deg, $danger-color 0%, #f78989 100%);
+  }
+  
+  .label {
+    font-size: 14px;
+    opacity: 0.9;
+  }
+  
+  .value {
+    font-size: 32px;
+    font-weight: 600;
+    margin-top: 8px;
+  }
+}
+
+// 面包屑样式
+.breadcrumb {
+  margin-bottom: 20px;
+  font-size: 14px;
+}

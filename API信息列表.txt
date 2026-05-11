@@ -1,0 +1,1690 @@
+# 学院事务"一站式"反馈与办事平台 - API接口信息列表
+
+> 版本：v1.0
+> 更新日期：2026-05-08
+> 技术栈：Spring Boot 3.x + MySQL + Redis
+> 接口规范：RESTful API
+
+---
+
+## 一、接口基础规范
+
+### 1.1 通用请求头
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| Content-Type | String | 是 | application/json |
+| Authorization | String | 是 | Bearer {JWT_TOKEN}（登录接口除外） |
+
+### 1.2 统一响应格式
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": { },
+  "timestamp": 1746723456789
+}
+```
+
+### 1.3 分页响应格式
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "records": [ ],
+    "total": 100,
+    "size": 10,
+    "current": 1,
+    "pages": 10
+  },
+  "timestamp": 1746723456789
+}
+```
+
+### 1.4 错误码说明
+| 错误码 | 说明 |
+|--------|------|
+| 200 | 成功 |
+| 400 | 请求参数错误 |
+| 401 | 未登录或Token过期 |
+| 403 | 无权限访问 |
+| 404 | 资源不存在 |
+| 500 | 服务器内部错误 |
+
+---
+
+## 二、认证模块（Auth）
+
+### 2.1 用户登录
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/auth/login` |
+| **请求方法** | POST |
+| **接口描述** | 用户登录，返回JWT Token |
+| **是否需要认证** | 否 |
+
+**请求参数（Body）：**
+```json
+{
+  "username": "zhangsan",
+  "password": "123456",
+  "captcha": "abcd",
+  "captchaKey": "uuid-xxx"
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| username | String | 是 | 用户名/学号/工号 |
+| password | String | 是 | 密码（6-20位） |
+| captcha | String | 否 | 验证码 |
+| captchaKey | String | 否 | 验证码Key |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "登录成功",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIs...",
+    "refreshToken": "eyJhbGciOiJIUzI1NiIs...",
+    "expiresIn": 86400,
+    "userInfo": {
+      "id": 1,
+      "username": "zhangsan",
+      "realName": "张三",
+      "avatar": "https://xxx/avatar.jpg",
+      "role": "teacher",
+      "roleName": "教师",
+      "deptId": 1,
+      "deptName": "计算机系"
+    }
+  }
+}
+```
+
+---
+
+### 2.2 用户登出
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/auth/logout` |
+| **请求方法** | POST |
+| **接口描述** | 退出登录，使Token失效 |
+| **是否需要认证** | 是 |
+
+**请求参数：** 无
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "退出成功",
+  "data": null
+}
+```
+
+---
+
+### 2.3 获取当前用户信息
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/auth/current-user` |
+| **请求方法** | GET |
+| **接口描述** | 获取当前登录用户信息 |
+| **是否需要认证** | 是 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "id": 1,
+    "username": "zhangsan",
+    "realName": "张三",
+    "phone": "13800138000",
+    "email": "zhangsan@college.edu",
+    "avatar": "https://xxx/avatar.jpg",
+    "role": "teacher",
+    "roleName": "教师",
+    "deptId": 1,
+    "deptName": "计算机系",
+    "permissions": ["workorder:create", "workorder:view"]
+  }
+}
+```
+
+---
+
+### 2.4 刷新Token
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/auth/refresh-token` |
+| **请求方法** | POST |
+| **接口描述** | 使用RefreshToken刷新AccessToken |
+| **是否需要认证** | 是 |
+
+**请求参数（Body）：**
+```json
+{
+  "refreshToken": "eyJhbGciOiJIUzI1NiIs..."
+}
+```
+
+---
+
+## 三、公共模块（Common）
+
+### 3.1 获取表单类型列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/common/form-types` |
+| **请求方法** | GET |
+| **接口描述** | 获取所有可用的表单类型（用于申请页面） |
+| **是否需要认证** | 是 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": [
+    {
+      "id": 1,
+      "name": "设备报修",
+      "code": "equipment_repair",
+      "icon": "repair",
+      "description": "空调、投影仪、桌椅等设备报修"
+    },
+    {
+      "id": 2,
+      "name": "会议室申请",
+      "code": "meeting_room",
+      "icon": "meeting",
+      "description": "会议室预约申请"
+    },
+    {
+      "id": 3,
+      "name": "用印申请",
+      "code": "seal_application",
+      "icon": "stamp",
+      "description": "公章使用申请"
+    },
+    {
+      "id": 4,
+      "name": "网络问题",
+      "code": "network_issue",
+      "icon": "wifi",
+      "description": "网络故障报修"
+    },
+    {
+      "id": 5,
+      "name": "其他咨询",
+      "code": "other_consult",
+      "icon": "consult",
+      "description": "其他问题咨询"
+    }
+  ]
+}
+```
+
+---
+
+### 3.2 获取表单配置
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/common/form-types/{id}/config` |
+| **请求方法** | GET |
+| **接口描述** | 获取指定表单类型的完整配置（用于动态渲染表单） |
+| **是否需要认证** | 是 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 表单类型ID |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "id": 1,
+    "name": "设备报修",
+    "code": "equipment_repair",
+    "fields": [
+      {
+        "name": "category",
+        "type": "select",
+        "label": "报修类型",
+        "required": true,
+        "placeholder": "请选择报修类型",
+        "options": [
+          {"label": "空调", "value": "air_conditioner"},
+          {"label": "投影仪", "value": "projector"},
+          {"label": "桌椅", "value": "desk_chair"},
+          {"label": "网络设备", "value": "network_device"},
+          {"label": "其他", "value": "other"}
+        ]
+      },
+      {
+        "name": "location",
+        "type": "text",
+        "label": "位置",
+        "required": true,
+        "placeholder": "如：教学楼A栋 301教室"
+      },
+      {
+        "name": "description",
+        "type": "textarea",
+        "label": "问题描述",
+        "required": true,
+        "placeholder": "请详细描述故障情况",
+        "maxLength": 500
+      },
+      {
+        "name": "urgency",
+        "type": "radio",
+        "label": "紧急程度",
+        "required": true,
+        "options": [
+          {"label": "一般", "value": 1},
+          {"label": "紧急", "value": 2},
+          {"label": "非常紧急", "value": 3}
+        ]
+      },
+      {
+        "name": "attachments",
+        "type": "file",
+        "label": "附件图片",
+        "required": false,
+        "accept": "image/*",
+        "maxSize": 5,
+        "maxCount": 3
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 3.3 获取公告列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/common/announcements` |
+| **请求方法** | GET |
+| **接口描述** | 获取公告列表（首页展示） |
+| **是否需要认证** | 是 |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页，默认1 |
+| size | Integer | 否 | 每页条数，默认10 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "records": [
+      {
+        "id": 1,
+        "title": "2024年五一劳动节放假通知",
+        "summary": "根据学校安排...",
+        "publishTime": "2024-04-28 10:00:00",
+        "publisherName": "行政办公室"
+      }
+    ],
+    "total": 5,
+    "size": 10,
+    "current": 1
+  }
+}
+```
+
+---
+
+### 3.4 获取公告详情
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/common/announcements/{id}` |
+| **请求方法** | GET |
+| **接口描述** | 获取公告详情 |
+| **是否需要认证** | 是 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 公告ID |
+
+---
+
+### 3.5 文件上传
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/common/upload` |
+| **请求方法** | POST |
+| **接口描述** | 上传附件，返回文件URL |
+| **是否需要认证** | 是 |
+
+**请求参数（FormData）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| file | File | 是 | 文件（单文件，最大5MB） |
+| module | String | 否 | 模块标识，用于分类存储 |
+
+**支持的文件类型：**
+- 图片：jpg、jpeg、png、gif、webp（最大5MB）
+- 文档：pdf、doc、docx、xls、xlsx（最大10MB）
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "上传成功",
+  "data": {
+    "fileName": "image_20240108.jpg",
+    "fileUrl": "/uploads/workorder/20240108/xxx.jpg",
+    "fileSize": 1024000,
+    "fileType": "image/jpeg"
+  }
+}
+```
+
+---
+
+### 3.6 获取图形验证码
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/common/captcha` |
+| **请求方法** | GET |
+| **接口描述** | 获取登录图形验证码 |
+| **是否需要认证** | 否 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "captchaKey": "uuid-xxx-xxx",
+    "captchaImage": "data:image/png;base64,iVBORw0KGgo..."
+  }
+}
+```
+
+---
+
+## 四、申请模块（Order）
+
+### 4.1 提交工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/orders` |
+| **请求方法** | POST |
+| **接口描述** | 提交新的办事/报修申请 |
+| **是否需要认证** | 是 |
+| **权限要求** | 任意登录用户 |
+
+**请求参数（Body）：**
+```json
+{
+  "formTypeId": 1,
+  "title": "教学楼A栋301空调不制冷",
+  "urgency": 2,
+  "formData": {
+    "category": "air_conditioner",
+    "location": "教学楼A栋301教室",
+    "description": "空调不制冷，无法正常使用",
+    "attachments": [
+      "/uploads/workorder/xxx1.jpg",
+      "/uploads/workorder/xxx2.jpg"
+    ]
+  }
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| formTypeId | Long | 是 | 表单类型ID |
+| title | String | 是 | 工单标题（10-100字） |
+| urgency | Integer | 是 | 紧急程度：1一般/2紧急/3非常紧急 |
+| formData | Object | 是 | 表单数据（根据表单配置动态） |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "提交成功",
+  "data": {
+    "orderId": 1001,
+    "orderNo": "20260508000001",
+    "status": 1,
+    "statusName": "待受理",
+    "submitTime": "2026-05-08 22:10:00",
+    "estimatedHandler": "信息中心-李老师"
+  }
+}
+```
+
+---
+
+### 4.2 我的申请列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/orders/my` |
+| **请求方法** | GET |
+| **接口描述** | 获取当前用户提交的工单列表 |
+| **是否需要认证** | 是 |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页，默认1 |
+| size | Integer | 否 | 每页条数，默认10 |
+| status | Integer | 否 | 工单状态：1待受理/2处理中/3已完成/4已评价 |
+| formTypeId | Long | 否 | 表单类型ID |
+| keyword | String | 否 | 搜索关键词（工单号/标题） |
+| startDate | String | 否 | 开始日期：yyyy-MM-dd |
+| endDate | String | 否 | 结束日期：yyyy-MM-dd |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "records": [
+      {
+        "id": 1001,
+        "orderNo": "20260508000001",
+        "formTypeName": "设备报修",
+        "title": "教学楼A栋301空调不制冷",
+        "status": 1,
+        "statusName": "待受理",
+        "urgency": 2,
+        "urgencyName": "紧急",
+        "handlerDeptName": "后勤处",
+        "handlerName": "王师傅",
+        "createTime": "2026-05-08 22:10:00",
+        "acceptTime": null,
+        "completeTime": null
+      }
+    ],
+    "total": 10,
+    "size": 10,
+    "current": 1,
+    "pages": 1
+  }
+}
+```
+
+---
+
+### 4.3 工单详情
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/orders/{id}` |
+| **请求方法** | GET |
+| **接口描述** | 获取工单详情（含处理记录） |
+| **是否需要认证** | 是 |
+| **权限要求** | 申请人/处理人/管理员可查看 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "id": 1001,
+    "orderNo": "20260508000001",
+    "formType": {
+      "id": 1,
+      "name": "设备报修"
+    },
+    "title": "教学楼A栋301空调不制冷",
+    "status": 2,
+    "statusName": "处理中",
+    "urgency": 2,
+    "urgencyName": "紧急",
+    "applicant": {
+      "id": 5,
+      "realName": "张三",
+      "deptName": "计算机系"
+    },
+    "handlerDept": {
+      "id": 3,
+      "name": "后勤处"
+    },
+    "currentHandler": {
+      "id": 10,
+      "realName": "王师傅"
+    },
+    "formData": {
+      "category": "air_conditioner",
+      "categoryName": "空调",
+      "location": "教学楼A栋301教室",
+      "description": "空调不制冷，无法正常使用",
+      "attachments": [
+        {"name": "photo1.jpg", "url": "/uploads/xxx1.jpg"},
+        {"name": "photo2.jpg", "url": "/uploads/xxx2.jpg"}
+      ]
+    },
+    "handleRecords": [
+      {
+        "id": 1,
+        "action": "create",
+        "actionName": "提交",
+        "handlerName": "张三",
+        "content": "提交报修申请",
+        "createTime": "2026-05-08 22:10:00"
+      },
+      {
+        "id": 2,
+        "action": "accept",
+        "actionName": "受理",
+        "handlerName": "王师傅",
+        "content": "已受理，马上过去处理",
+        "createTime": "2026-05-08 22:15:00"
+      },
+      {
+        "id": 3,
+        "action": "process",
+        "actionName": "处理中",
+        "handlerName": "王师傅",
+        "content": "正在检修，已发现故障原因",
+        "createTime": "2026-05-08 22:30:00"
+      }
+    ],
+    "review": null,
+    "createTime": "2026-05-08 22:10:00",
+    "acceptTime": "2026-05-08 22:15:00",
+    "completeTime": null
+  }
+}
+```
+
+---
+
+### 4.4 取消工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/orders/{id}/cancel` |
+| **请求方法** | PUT |
+| **接口描述** | 申请人取消自己的工单（仅待受理状态可取消） |
+| **是否需要认证** | 是 |
+| **权限要求** | 仅申请人可操作 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**请求参数（Body）：**
+```json
+{
+  "reason": "已自行解决，不需要维修了"
+}
+```
+
+---
+
+### 4.5 评价工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/orders/{id}/review` |
+| **请求方法** | POST |
+| **接口描述** | 对已完成的工单进行评价 |
+| **是否需要认证** | 是 |
+| **权限要求** | 仅申请人可评价 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**请求参数（Body）：**
+```json
+{
+  "rating": 5,
+  "content": "处理非常及时，师傅很专业！",
+  "isAnonymous": false
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| rating | Integer | 是 | 评分：1-5星 |
+| content | String | 否 | 评价内容（最多200字） |
+| isAnonymous | Boolean | 否 | 是否匿名，默认false |
+
+---
+
+## 五、处理模块（Handler）
+
+### 5.1 待处理工单列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders` |
+| **请求方法** | GET |
+| **接口描述** | 获取需要当前用户处理的工单列表 |
+| **是否需要认证** | 是 |
+| **权限要求** | handler_it / handler_logistics / admin_staff / admin_super |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页，默认1 |
+| size | Integer | 否 | 每页条数，默认10 |
+| status | Integer | 否 | 状态：1待受理/2处理中 |
+| urgency | Integer | 否 | 紧急程度：1一般/2紧急/3非常紧急 |
+| formTypeId | Long | 否 | 表单类型ID |
+| keyword | String | 否 | 搜索关键词 |
+
+---
+
+### 5.2 已完成工单列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders/completed` |
+| **请求方法** | GET |
+| **接口描述** | 获取当前用户已完成的工单列表 |
+| **是否需要认证** | 是 |
+| **权限要求** | 处理人员/管理员 |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页，默认1 |
+| size | Integer | 否 | 每页条数，默认10 |
+| startDate | String | 否 | 开始日期 |
+| endDate | String | 否 | 结束日期 |
+
+---
+
+### 5.3 受理工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders/{id}/accept` |
+| **请求方法** | PUT |
+| **接口描述** | 受理工单，开始处理 |
+| **是否需要认证** | 是 |
+| **权限要求** | 当前工单的处理人 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**请求参数（Body）：**
+```json
+{
+  "content": "已收到工单，正在安排处理"
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| content | String | 否 | 受理说明 |
+
+---
+
+### 5.4 拒绝工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders/{id}/reject` |
+| **请求方法** | PUT |
+| **接口描述** | 拒绝工单，说明原因 |
+| **是否需要认证** | 是 |
+| **权限要求** | 当前工单的处理人 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**请求参数（Body）：**
+```json
+{
+  "reason": "该问题不属于后勤处职责范围，建议联系信息中心"
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| reason | String | 是 | 拒绝原因（必填） |
+
+---
+
+### 5.5 更新处理进度
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders/{id}/process` |
+| **请求方法** | PUT |
+| **接口描述** | 处理中更新进度/备注 |
+| **是否需要认证** | 是 |
+| **权限要求** | 当前工单的处理人 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**请求参数（Body）：**
+```json
+{
+  "content": "已更换压缩机，预计今日可完成维修"
+}
+```
+
+---
+
+### 5.6 完成工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders/{id}/complete` |
+| **请求方法** | PUT |
+| **接口描述** | 完成工单处理 |
+| **是否需要认证** | 是 |
+| **权限要求** | 当前工单的处理人 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 工单ID |
+
+**请求参数（Body）：**
+```json
+{
+  "content": "空调已修复，可以正常使用了",
+  "attachments": ["/uploads/result/xxx.jpg"]
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| content | String | 是 | 处理结果说明 |
+| attachments | String[] | 否 | 处理结果附件 |
+
+---
+
+### 5.7 转交工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/handler/orders/{id}/transfer` |
+| **请求方法** | PUT |
+| **接口描述** | 将工单转交给其他处理人 |
+| **是否需要认证** | 是 |
+| **权限要求** | 当前工单的处理人 |
+
+**请求参数（Body）：**
+```json
+{
+  "targetUserId": 15,
+  "reason": "该设备维修需要专业人员处理"
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| targetUserId | Long | 是 | 目标处理人ID |
+| reason | String | 否 | 转交原因 |
+
+---
+
+## 六、消息模块（Message）
+
+### 6.1 消息列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/messages` |
+| **请求方法** | GET |
+| **接口描述** | 获取当前用户的站内消息列表 |
+| **是否需要认证** | 是 |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页，默认1 |
+| size | Integer | 否 | 每页条数，默认10 |
+| isRead | Boolean | 否 | 是否已读 |
+| type | Integer | 否 | 消息类型 |
+
+**消息类型说明：**
+| 类型值 | 说明 |
+|--------|------|
+| 1 | 工单提醒 |
+| 2 | 状态变更 |
+| 3 | 系统通知 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "records": [
+      {
+        "id": 1,
+        "title": "您有一张新工单待处理",
+        "content": "【设备报修】教学楼A栋301空调不制冷",
+        "type": 1,
+        "typeName": "工单提醒",
+        "relatedOrderId": 1001,
+        "relatedOrderNo": "20260508000001",
+        "isRead": false,
+        "createTime": "2026-05-08 22:10:00"
+      }
+    ],
+    "total": 5,
+    "unreadCount": 3
+  }
+}
+```
+
+---
+
+### 6.2 标记消息已读
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/messages/{id}/read` |
+| **请求方法** | PUT |
+| **接口描述** | 将指定消息标记为已读 |
+| **是否需要认证** | 是 |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 消息ID |
+
+---
+
+### 6.3 全部标记已读
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/messages/read-all` |
+| **请求方法** | PUT |
+| **接口描述** | 将所有消息标记为已读 |
+| **是否需要认证** | 是 |
+
+---
+
+### 6.4 获取未读消息数量
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/messages/unread-count` |
+| **请求方法** | GET |
+| **接口描述** | 获取当前用户未读消息数量 |
+| **是否需要认证** | 是 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "total": 5,
+    "workorder": 3,
+    "system": 2
+  }
+}
+```
+
+---
+
+## 七、管理模块（Admin）
+
+### 7.1 用户管理
+
+#### 7.1.1 用户列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/users` |
+| **请求方法** | GET |
+| **接口描述** | 获取用户列表（分页） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页 |
+| size | Integer | 否 | 每页条数 |
+| keyword | String | 否 | 搜索：用户名/姓名/手机 |
+| roleId | Long | 否 | 角色ID |
+| deptId | Long | 否 | 部门ID |
+| status | Integer | 否 | 状态：0禁用/1启用 |
+
+---
+
+#### 7.1.2 新增用户
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/users` |
+| **请求方法** | POST |
+| **接口描述** | 新建用户账号 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**请求参数（Body）：**
+```json
+{
+  "username": "lisi",
+  "password": "123456",
+  "realName": "李四",
+  "phone": "13800138001",
+  "email": "lisi@college.edu",
+  "deptId": 2,
+  "roleId": 3,
+  "status": 1
+}
+```
+
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| username | String | 是 | 用户名（唯一，4-20位） |
+| password | String | 是 | 密码（6-20位） |
+| realName | String | 是 | 真实姓名 |
+| phone | String | 否 | 手机号 |
+| email | String | 否 | 邮箱 |
+| deptId | Long | 是 | 部门ID |
+| roleId | Long | 是 | 角色ID |
+| status | Integer | 否 | 状态，默认1 |
+
+---
+
+#### 7.1.3 修改用户
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/users/{id}` |
+| **请求方法** | PUT |
+| **接口描述** | 修改用户信息 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**路径参数：**
+| 参数名 | 类型 | 说明 |
+|--------|------|------|
+| id | Long | 用户ID |
+
+**请求参数（Body）：**
+```json
+{
+  "realName": "李四",
+  "phone": "13800138001",
+  "email": "lisi@college.edu",
+  "deptId": 2,
+  "roleId": 3,
+  "status": 1
+}
+```
+
+---
+
+#### 7.1.4 删除用户
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/users/{id}` |
+| **请求方法** | DELETE |
+| **接口描述** | 删除用户（软删除） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+#### 7.1.5 重置密码
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/users/{id}/reset-password` |
+| **请求方法** | PUT |
+| **接口描述** | 重置用户密码为默认密码 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "密码已重置为：123456",
+  "data": {
+    "newPassword": "123456"
+  }
+}
+```
+
+---
+
+### 7.2 部门管理
+
+#### 7.2.1 部门列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/departments` |
+| **请求方法** | GET |
+| **接口描述** | 获取部门树形列表 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": [
+    {
+      "id": 1,
+      "name": "行政办公室",
+      "code": "ADMIN",
+      "parentId": 0,
+      "leaderId": 1,
+      "leaderName": "张主任",
+      "sortOrder": 1,
+      "children": [
+        {
+          "id": 2,
+          "name": "人事科",
+          "code": "HR",
+          "parentId": 1,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "后勤处",
+      "code": "LOGISTICS",
+      "parentId": 0,
+      "leaderId": 10,
+      "leaderName": "王处长",
+      "sortOrder": 2
+    },
+    {
+      "id": 4,
+      "name": "信息中心",
+      "code": "IT",
+      "parentId": 0,
+      "leaderId": 20,
+      "leaderName": "李老师",
+      "sortOrder": 3
+    }
+  ]
+}
+```
+
+---
+
+#### 7.2.2 新增部门
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/departments` |
+| **请求方法** | POST |
+| **接口描述** | 新建部门 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**请求参数（Body）：**
+```json
+{
+  "name": "信息中心",
+  "code": "IT",
+  "parentId": 0,
+  "leaderId": 20,
+  "sortOrder": 3,
+  "status": 1
+}
+```
+
+---
+
+#### 7.2.3 修改部门
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/departments/{id}` |
+| **请求方法** | PUT |
+| **接口描述** | 修改部门信息 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+#### 7.2.4 删除部门
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/departments/{id}` |
+| **请求方法** | DELETE |
+| **接口描述** | 删除部门（需确认无子部门和无关联用户） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+### 7.3 角色管理
+
+#### 7.3.1 角色列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/roles` |
+| **请求方法** | GET |
+| **接口描述** | 获取所有角色列表 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+#### 7.3.2 角色详情
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/roles/{id}` |
+| **请求方法** | GET |
+| **接口描述** | 获取角色详情（含权限列表） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+#### 7.3.3 修改角色权限
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/roles/{id}/permissions` |
+| **请求方法** | PUT |
+| **接口描述** | 修改角色的权限配置 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**请求参数（Body）：**
+```json
+{
+  "permissions": [
+    "workorder:create",
+    "workorder:view",
+    "workorder:handle",
+    "handler:accept",
+    "handler:complete"
+  ]
+}
+```
+
+---
+
+### 7.4 表单类型管理
+
+#### 7.4.1 表单类型列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/form-types` |
+| **请求方法** | GET |
+| **接口描述** | 获取所有表单类型（管理后台） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+---
+
+#### 7.4.2 新增表单类型
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/form-types` |
+| **请求方法** | POST |
+| **接口描述** | 新建表单类型（含表单配置和分发规则） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+**请求参数（Body）：**
+```json
+{
+  "name": "设备报修",
+  "code": "equipment_repair",
+  "icon": "repair",
+  "description": "空调、投影仪、桌椅等设备报修",
+  "status": 1,
+  "defaultHandlerDeptId": 3,
+  "formConfig": {
+    "fields": [
+      {
+        "name": "category",
+        "type": "select",
+        "label": "报修类型",
+        "required": true,
+        "options": [
+          {"label": "空调", "value": "air_conditioner"},
+          {"label": "投影仪", "value": "projector"}
+        ]
+      }
+    ]
+  },
+  "workflowConfig": {
+    "rules": [
+      {"type": "form_field", "field": "category", "value": "网络", "assignToDept": 4},
+      {"type": "form_field", "field": "category", "value": "空调", "assignToDept": 3},
+      {"type": "default", "assignToDept": 3}
+    ],
+    "assignMode": "dept_leader"
+  }
+}
+```
+
+---
+
+#### 7.4.3 修改表单类型
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/form-types/{id}` |
+| **请求方法** | PUT |
+| **接口描述** | 修改表单类型配置 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+#### 7.4.4 删除表单类型
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/form-types/{id}` |
+| **请求方法** | DELETE |
+| **接口描述** | 删除表单类型（需确认无关联工单） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super |
+
+---
+
+### 7.5 工单管理
+
+#### 7.5.1 工单列表（管理端）
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/orders` |
+| **请求方法** | GET |
+| **接口描述** | 获取所有工单（管理员视图） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页 |
+| size | Integer | 否 | 每页条数 |
+| status | Integer | 否 | 工单状态 |
+| urgency | Integer | 否 | 紧急程度 |
+| formTypeId | Long | 否 | 表单类型 |
+| deptId | Long | 否 | 处理部门 |
+| handlerId | Long | 否 | 处理人 |
+| keyword | String | 否 | 搜索关键词 |
+| startDate | String | 否 | 开始日期 |
+| endDate | String | 否 | 结束日期 |
+
+---
+
+#### 7.5.2 工单统计
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/statistics` |
+| **请求方法** | GET |
+| **接口描述** | 获取工单统计数据（看板用） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| startDate | String | 否 | 开始日期 |
+| endDate | String | 否 | 结束日期 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "summary": {
+      "total": 156,
+      "today": 12,
+      "week": 45,
+      "pending": 23,
+      "urgent": 8,
+      "avgHandleHours": 4.6
+    },
+    "trend": [
+      {"date": "2026-05-01", "count": 10},
+      {"date": "2026-05-02", "count": 15},
+      {"date": "2026-05-03", "count": 8}
+    ],
+    "byType": [
+      {"name": "设备报修", "value": 65, "percent": 41.6},
+      {"name": "会议室申请", "value": 45, "percent": 28.8},
+      {"name": "网络问题", "value": 30, "percent": 19.2},
+      {"name": "其他", "value": 16, "percent": 10.4}
+    ],
+    "byStatus": [
+      {"name": "待受理", "value": 10, "color": "#E6A23C"},
+      {"name": "处理中", "value": 13, "color": "#409EFF"},
+      {"name": "已完成", "value": 133, "color": "#67C23A"}
+    ],
+    "handlerRanking": [
+      {"handlerId": 10, "handlerName": "王师傅", "completedCount": 45, "avgHours": 2.5},
+      {"handlerId": 20, "handlerName": "李老师", "completedCount": 38, "avgHours": 3.2}
+    ]
+  }
+}
+```
+
+---
+
+#### 7.5.3 导出工单
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/orders/export` |
+| **请求方法** | GET |
+| **接口描述** | 导出工单数据为Excel |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| startDate | String | 否 | 开始日期 |
+| endDate | String | 否 | 结束日期 |
+| status | Integer | 否 | 工单状态 |
+| deptId | Long | 否 | 部门ID |
+
+**响应：** Excel文件流下载
+
+---
+
+### 7.6 公告管理
+
+#### 7.6.1 公告列表（管理端）
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/announcements` |
+| **请求方法** | GET |
+| **接口描述** | 获取公告列表（管理） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+---
+
+#### 7.6.2 新增公告
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/announcements` |
+| **请求方法** | POST |
+| **接口描述** | 发布新公告 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+**请求参数（Body）：**
+```json
+{
+  "title": "2024年五一劳动节放假通知",
+  "content": "<p>根据学校安排...</p>",
+  "publishTime": "2024-04-28 10:00:00",
+  "status": 1
+}
+```
+
+---
+
+#### 7.6.3 修改公告
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/announcements/{id}` |
+| **请求方法** | PUT |
+| **接口描述** | 修改公告 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+---
+
+#### 7.6.4 删除公告
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/announcements/{id}` |
+| **请求方法** | DELETE |
+| **接口描述** | 删除公告 |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+---
+
+### 7.7 评价管理
+
+#### 7.7.1 评价列表
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/reviews` |
+| **请求方法** | GET |
+| **接口描述** | 获取评价列表（管理端） |
+| **是否需要认证** | 是 |
+| **权限要求** | admin_super / admin_staff |
+
+**请求参数（Query）：**
+| 参数名 | 类型 | 必填 | 说明 |
+|--------|------|------|------|
+| current | Integer | 否 | 当前页 |
+| size | Integer | 否 | 每页条数 |
+| rating | Integer | 否 | 评分 |
+| startDate | String | 否 | 开始日期 |
+| endDate | String | 否 | 结束日期 |
+
+**响应参数：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "records": [
+      {
+        "id": 1,
+        "orderId": 1001,
+        "orderNo": "20260508000001",
+        "applicantName": "张三",
+        "handlerName": "王师傅",
+        "formTypeName": "设备报修",
+        "rating": 5,
+        "ratingName": "非常满意",
+        "content": "处理非常及时，师傅很专业！",
+        "isAnonymous": false,
+        "createTime": "2026-05-08 23:00:00"
+      }
+    ],
+    "total": 50,
+    "avgRating": 4.8,
+    "ratingDistribution": {
+      "5": 40,
+      "4": 8,
+      "3": 1,
+      "2": 1,
+      "1": 0
+    }
+  }
+}
+```
+
+---
+
+### 7.8 首页数据
+
+#### 7.8.1 首页看板数据
+| 项目 | 内容 |
+|------|------|
+| **接口地址** | `/api/admin/home` |
+| **请求方法** | GET |
+| **接口描述** | 获取首页仪表盘数据（根据用户角色返回不同数据） |
+| **是否需要认证** | 是 |
+
+**普通用户返回：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "myOrders": {
+      "total": 5,
+      "pending": 1,
+      "processing": 1,
+      "completed": 3
+    },
+    "recentOrders": [
+      {"id": 1001, "orderNo": "20260508000001", "title": "...", "status": 2}
+    ],
+    "announcements": [
+      {"id": 1, "title": "2024年五一放假通知", "publishTime": "2024-04-28"}
+    ]
+  }
+}
+```
+
+**处理人员返回：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "myTasks": {
+      "pending": 5,
+      "processing": 2,
+      "urgent": 1
+    },
+    "todayCompleted": 3,
+    "weekCompleted": 15,
+    "pendingOrders": [
+      {"id": 1001, "orderNo": "...", "urgency": 3, "title": "...", "createTime": "..."}
+    ]
+  }
+}
+```
+
+**管理员返回：**
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": {
+    "statistics": {
+      "total": 156,
+      "today": 12,
+      "pending": 23,
+      "urgent": 8,
+      "avgHandleHours": 4.6
+    },
+    "pendingOrders": [...],
+    "recentAnnouncements": [...]
+  }
+}
+```
+
+---
+
+## 八、数据字典
+
+### 8.1 工单状态
+| 值 | 说明 | 颜色 |
+|----|------|------|
+| 1 | 待受理 | #E6A23C |
+| 2 | 处理中 | #409EFF |
+| 3 | 已完成 | #67C23A |
+| 4 | 已评价 | #909399 |
+| 5 | 已关闭 | #909399 |
+| 6 | 已拒绝 | #F56C6C |
+
+### 8.2 紧急程度
+| 值 | 说明 | 颜色 |
+|----|------|------|
+| 1 | 一般 | #909399 |
+| 2 | 紧急 | #E6A23C |
+| 3 | 非常紧急 | #F56C6C |
+
+### 8.3 消息类型
+| 值 | 说明 |
+|----|------|
+| 1 | 工单提醒 |
+| 2 | 状态变更 |
+| 3 | 系统通知 |
+
+### 8.4 处理动作
+| 值 | 说明 |
+|----|------|
+| create | 提交 |
+| accept | 受理 |
+| reject | 拒绝 |
+| process | 处理中 |
+| complete | 完成 |
+| cancel | 取消 |
+| transfer | 转交 |
+| review | 评价 |
+
+### 8.5 角色编码
+| 编码 | 说明 |
+|------|------|
+| student | 学生 |
+| teacher | 教师 |
+| admin_staff | 行政人员 |
+| handler_it | IT运维 |
+| handler_logistics | 后勤 |
+| admin_super | 超级管理员 |
+
+---
+
+## 九、接口统计
+
+| 模块 | 接口数量 | 说明 |
+|------|----------|------|
+| 认证模块 | 4 | 登录、登出、用户信息、刷新Token |
+| 公共模块 | 6 | 表单类型、公告、文件上传、验证码 |
+| 申请模块 | 5 | 提交、列表、详情、取消、评价 |
+| 处理模块 | 7 | 待办、已办、受理、拒绝、处理、完成、转交 |
+| 消息模块 | 4 | 列表、已读、全部已读、未读数 |
+| 管理-用户 | 5 | 列表、新增、修改、删除、重置密码 |
+| 管理-部门 | 4 | 列表、新增、修改、删除 |
+| 管理-角色 | 3 | 列表、详情、权限修改 |
+| 管理-表单 | 4 | 列表、新增、修改、删除 |
+| 管理-工单 | 3 | 列表、统计、导出 |
+| 管理-公告 | 4 | 列表、新增、修改、删除 |
+| 管理-评价 | 1 | 评价列表 |
+| 首页数据 | 1 | 首页看板 |
+| **合计** | **51** | |
+
+---
+
+## 十、附录
+
+### 10.1 权限标识说明
+| 权限标识 | 说明 |
+|----------|------|
+| workorder:create | 创建工单 |
+| workorder:view | 查看自己的工单 |
+| workorder:view_all | 查看所有工单 |
+| workorder:cancel | 取消工单 |
+| workorder:review | 评价工单 |
+| handler:view | 查看待处理工单 |
+| handler:accept | 受理工单 |
+| handler:reject | 拒绝工单 |
+| handler:process | 更新处理进度 |
+| handler:complete | 完成工单 |
+| handler:transfer | 转交工单 |
+| admin:user | 用户管理 |
+| admin:dept | 部门管理 |
+| admin:role | 角色管理 |
+| admin:form | 表单配置 |
+| admin:order | 工单管理 |
+| admin:announce | 公告管理 |
+| admin:review | 评价查看 |
+| admin:stat | 统计数据 |
+| admin:config | 系统配置 |
+
+---
+
+> **文档说明**
+> - 本文档为API接口规划初稿，具体实现时可根据实际情况调整
+> - 所有时间格式：yyyy-MM-dd HH:mm:ss
+> - 所有日期格式：yyyy-MM-dd
+> - 分页参数默认：current=1, size=10
+> - 接口前缀：/api（可通过配置修改）
